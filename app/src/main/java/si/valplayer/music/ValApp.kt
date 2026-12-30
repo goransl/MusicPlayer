@@ -39,6 +39,25 @@ class ValApp : Application() {
     var mixes by mutableStateOf<List<Mix>>(emptyList())
     var roots by mutableStateOf<Set<String>>(emptySet())
     var appearance by mutableIntStateOf(0)
+    var backdrop by mutableIntStateOf(0)
+        private set
+    fun backgroundStyle(style: Int) {
+        backdrop = style
+        prefs.edit().putInt("backdrop",style).apply()
+    }
+
+    val favorites get() = mixes.firstOrNull { it.name.equals("Priljubljene",true) }
+
+    fun toggleFavorite(song: Song) {
+        val list = favorites
+        if (list == null) {
+            editLists(mixes + Mix("Priljubljene",listOf(song)))
+            return
+        }
+        val songs = if (list.songs.any { it.key == song.key }) list.songs.filterNot { it.key == song.key }
+            else list.songs + song
+        editLists(mixes.map { if (it === list) it.copy(songs=songs) else it })
+    }
     var minimum by mutableIntStateOf(0)
     var engine by mutableStateOf<MusicService?>(null)
     var resume = Resume()
@@ -50,6 +69,7 @@ class ValApp : Application() {
         scope.launch {
             withContext(disk) {
                 appearance = prefs.getInt("appearance",0)
+                backdrop = prefs.getInt("backdrop",0)
                 minimum = prefs.getInt("seconds",0)
                 roots = prefs.getStringSet("trees",emptySet()).orEmpty().toSet()
                 read("lists") { data ->

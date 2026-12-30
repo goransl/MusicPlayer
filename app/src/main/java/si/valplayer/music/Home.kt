@@ -70,8 +70,12 @@ fun Home(app: ValApp) {
         action = Choice(listOf(song),song.title,mixId,pos,tab==2 && !full)
     }
     fun listOptions(songs: List<Song>, title: String) { action = Choice(songs,title) }
-    Scaffold(bottomBar={
-        if (!settings && !full) Column {
+    LaunchedEffect(full,current == null) { if (current == null) full = false }
+    if (full && current != null) {
+        Now(app,player,current,close={ full=false },queue={ switch(2) },
+            add={ add=listOf(current) },menu={ single(current) })
+    } else Scaffold(bottomBar={
+        if (!settings) Column {
             if (current != null) Mini(player,current) { full=true }
             NavigationBar {
                 val icons = listOf(Icons.Rounded.LibraryMusic,Icons.Rounded.PlaylistPlay,Icons.Rounded.QueueMusic)
@@ -85,14 +89,12 @@ fun Home(app: ValApp) {
             Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 when {
-                    full -> Tool(Icons.Rounded.KeyboardArrowDown,"Pomanjšaj") { full=false }
                     settings || inside -> Tool(Icons.Rounded.ArrowBack,"Nazaj") { back() }
                     else -> Icon(Icons.Rounded.GraphicEq,null,Modifier.padding(horizontal=9.dp).size(28.dp),
                         tint=MaterialTheme.colorScheme.primary)
                 }
                 val heading = when {
                     settings -> "Nastavitve"
-                    full -> "Predvajalnik"
                     mix != null -> mix.name
                     detail != null -> detail.orEmpty().substringBefore('\u0000').substringAfterLast('/')
                     tab == 0 -> "Val"
@@ -102,7 +104,6 @@ fun Home(app: ValApp) {
                 Text(heading,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,
                     fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                 when {
-                    full -> Tool(Icons.Rounded.QueueMusic,"Čakalna vrsta") { switch(2) }
                     settings -> Tool(Icons.Rounded.Refresh,"Ponovi pregled") { app.refresh() }
                     mix != null -> {
                         Tool(Icons.Rounded.Edit,"Preimenuj") { naming=Naming(mixId) }
@@ -117,8 +118,6 @@ fun Home(app: ValApp) {
             if (app.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
                 settings -> Settings(app,grant,folder)
-                full && current != null -> Now(app,player,current) { single(current) }
-                full -> LaunchedEffect(Unit) { full = false }
                 tab == 0 -> LibraryView(app,player,group,detail,search,
                     { group=it; detail=null },{ detail=it },{ search=it },grant,folder,
                     { single(it) },::listOptions)

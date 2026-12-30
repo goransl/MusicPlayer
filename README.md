@@ -31,6 +31,14 @@ Na macOS ali Linuxu uporabi `sh gradlew testDebugUnitTest assembleDebug`. Gradnj
 5. Dotik spodnje vrstice odpre predvajalnik s časovnico, ponavljanjem, mešanjem, besedilom in časovnikom. V zavihkih **Seznami** in **Vrsta** uporabi meni ob skladbi za premikanje ali odstranitev. Svinčnik in koš na odprtem seznamu ga preimenujeta ali izbrišeta.
 6. Predvajalnik obnavlja vrsto, skladbo, relativni položaj in načine brez samodejnega začetka po hladnem zagonu. Predvajanje, ki že teče v ozadju, se ob vrnitvi nadaljuje. Položaj se shranjuje ob dogodkih in približno vsakih pet sekund. Po nenadnem koncu procesa je lahko nekoliko starejši. Pri mešanju se shrani način, naključni vrstni red pa se lahko na novo izračuna. Časovnik velja za trenutno storitev.
 
+## Predvajalnik
+
+Zavihka **Pesem** in **Besedilo** preklapljata med naslovnico in besedilom. Kljukica označuje najdeno datoteko z besedilom. Z majico izbereš ozadje glede na barve naslovnice ali eno od treh stalnih ozadij.
+
+Srček doda skladbo na seznam **Priljubljene** ali jo odstrani z njega. Če seznam preimenuješ, naslednji dotik srčka ustvari novega. Sosednji gumbi odprejo izbiro seznama, izenačevalnik, časovnik in čakalno vrsto. Gumba ob časovnici premakneta predvajanje za deset sekund znotraj skladbe.
+
+Izenačevalnik uporablja zvočno sejo predvajalnika Val in si zapomni nastavitve po frekvencah. Razpoložljivost in število pasov sta odvisna od naprave. Če zvočna seja še ni pripravljena, najprej zaženi predvajanje.
+
 ## Formati in lokalne datoteke
 
 - Predvajanje uporablja [Media3 ExoPlayer](https://developer.android.com/media/media3/exoplayer/supported-formats). Osnovna formata sta MP3 in FLAC. Podprti so tudi običajni zvočni posnetki WAV PCM, M4A z AAC, AAC ADTS, Ogg Vorbis in Opus, kadar sta vsebnik in kodek na napravi podprta. Datoteka z znano končnico še ni jamstvo za uspešno dekodiranje ali iskanje. Posebne bitne globine, poškodovane datoteke, DRM, neiskalni ponudniki ter nekateri zapisi VBR lahko omejijo predvajanje ali natančnost položaja.

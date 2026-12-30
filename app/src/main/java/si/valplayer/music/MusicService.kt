@@ -50,6 +50,11 @@ class MusicService : MediaSessionService(), Player.Listener {
     var shuffle by mutableStateOf(false)
         private set
     val current get() = queue.getOrNull(index)
+    val tone by lazy { ToneControl(this) }
+
+    override fun onAudioSessionIdChanged(audioSessionId: Int) {
+        tone.attach(audioSessionId)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -71,6 +76,7 @@ class MusicService : MediaSessionService(), Player.Listener {
             }
             loaded = true
             player.addListener(this@MusicService)
+            tone.attach(player.audioSessionId)
             update(true)
             app.engine = this@MusicService
             var last = SystemClock.elapsedRealtime()
@@ -185,6 +191,7 @@ class MusicService : MediaSessionService(), Player.Listener {
         scope.cancel()
         if (app.engine === this) app.engine = null
         player.removeListener(this)
+        tone.attach(0)
         session.release()
         player.release()
         super.onDestroy()
