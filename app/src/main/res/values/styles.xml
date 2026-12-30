@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Val</string>
+    <style name="Theme.Val" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#142525</item>
+        <item name="android:colorAccent">#207769</item>
+    </style>
+</resources>
