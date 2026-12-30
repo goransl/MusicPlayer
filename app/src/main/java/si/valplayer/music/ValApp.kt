@@ -30,6 +30,7 @@ private fun JSONArray.songs() = List(length()) { i ->
 }
 
 class ValApp : Application() {
+    internal val lyricStore by lazy { LyricStore(filesDir) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val disk = Dispatchers.IO.limitedParallelism(1)
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }

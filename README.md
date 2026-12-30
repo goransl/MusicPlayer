@@ -1,6 +1,6 @@
 # Val
 
-Lokalni predvajalnik za Android 8.0 in novejše (API 26–36, cilj 36). Vmesnik je slovenski. Aplikacija deluje brez računa, oglasov, analitike, storitev Google Play in internetnega dovoljenja. Media3 v združeni manifest doda `ACCESS_NETWORK_STATE`, kar omogoča branje stanja povezave. V aplikaciji ni spletnih virov ali iskalnika besedil.
+Lokalni predvajalnik za Android 8.0 in novejše (API 26–36, cilj 36). Vmesnik je slovenski. Aplikacija deluje brez računa, oglasov, analitike in storitev Google Play. Za spletno iskanje besedil uporablja dovoljenje `INTERNET`. Predvajanje glasbe in prikaz shranjenih besedil delujeta tudi brez povezave.
 
 ## Odpiranje in gradnja
 
@@ -33,7 +33,9 @@ Na macOS ali Linuxu uporabi `sh gradlew testDebugUnitTest assembleDebug`. Gradnj
 
 ## Predvajalnik
 
-Zavihka **Pesem** in **Besedilo** preklapljata med naslovnico in besedilom. Kljukica označuje najdeno datoteko z besedilom. Z majico izbereš ozadje glede na barve naslovnice ali eno od treh stalnih ozadij.
+Za **Besedilo** podrsaj po naslovnici v levo, za **Pesem** pa po besedilu v desno. Lahko se tudi dotakneš zavihka. Kljukica označuje lokalno ali shranjeno besedilo. Z ikono obešalnika izbereš ozadje glede na barve naslovnice ali eno od treh stalnih ozadij.
+
+Ko odpreš **Besedilo** za skladbo brez shranjene izbire, Val pošlje naslov in izvajalca v [LRCLIB](https://lrclib.net/docs) prek HTTPS. To velja tudi pri prehodu na naslednjo skladbo, če ostaneš na tem zavihku. Iskalni niz lahko spremeniš in se dotakneš lupe. Med možnostmi je tudi lokalno besedilo, če obstaja. Dotakni se različice za daljši predogled in potrdi z **Izberi**. Val si shrani besedilo v zasebno mapo aplikacije, ločeno za vsako skladbo CUE. Novo iskanje za shranjeno skladbo sprožiš z **Zamenjaj**. Če izbiro prekličeš, se prejšnja različica ohrani.
 
 Srček doda skladbo na seznam **Priljubljene** ali jo odstrani z njega. Če seznam preimenuješ, naslednji dotik srčka ustvari novega. Sosednji gumbi odprejo izbiro seznama, izenačevalnik, časovnik in čakalno vrsto. Gumba ob časovnici premakneta predvajanje za deset sekund znotraj skladbe.
 

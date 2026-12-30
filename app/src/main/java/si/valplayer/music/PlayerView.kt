@@ -10,19 +10,17 @@ import androidx.compose.ui.semantics.Role
 import kotlin.math.roundToInt
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
-import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun Mini(player: MusicService, song: Song, expand: () -> Unit) {
@@ -42,7 +40,14 @@ fun Mini(player: MusicService, song: Song, expand: () -> Unit) {
 @Composable
 fun Now(app: ValApp, player: MusicService, song: Song, close: () -> Unit,
         queue: () -> Unit, add: () -> Unit, menu: () -> Unit) {
-    var lyrics by rememberSaveable { mutableStateOf(false) }
+    val pager = rememberPagerState(pageCount={ 2 })
+    val scope = rememberCoroutineScope()
+    var saved by remember(song.key) { mutableStateOf<Version?>(null) }
+    var ready by remember(song.key) { mutableStateOf(false) }
+    LaunchedEffect(song.key) {
+        saved = withContext(Dispatchers.IO) { runCatching { app.lyricStore.read(song) }.getOrNull() }
+        ready = true
+    }
     var dialog by remember { mutableStateOf("") }
     val favorite = app.favorites?.songs?.any { it.key == song.key } == true
     val style = app.backdrop
@@ -80,12 +85,14 @@ fun Now(app: ValApp, player: MusicService, song: Song, close: () -> Unit,
                         Spacer(Modifier.weight(1f))
                         listOf("Pesem","Besedilo").forEachIndexed { i,name ->
                             if (i==1) Text("|",color=muted)
-                            val chosen = lyrics == (i==1)
-                            Row(Modifier.height(48.dp).selectable(chosen,role=Role.Tab) { lyrics=i==1 }
+                            val chosen = pager.currentPage == i
+                            Row(Modifier.height(48.dp).selectable(chosen,role=Role.Tab) {
+                                scope.launch { pager.animateScrollToPage(i) }
+                            }
                                 .padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(name,fontSize=17.sp,color=if (chosen) white else muted,
                                     fontWeight=if (chosen) FontWeight.Bold else FontWeight.Normal)
-                                if (i==1 && song.lyrics.isNotBlank())
+                                if (i==1 && (saved != null || song.lyrics.isNotBlank()))
                                     Icon(Icons.Rounded.CheckCircle,"Besedilo na voljo",Modifier.size(15.dp),tint=muted)
                             }
                         }
@@ -93,47 +100,57 @@ fun Now(app: ValApp, player: MusicService, song: Song, close: () -> Unit,
                         Control(Icons.Rounded.Checkroom,"Videz",{ dialog="style" })
                         Control(Icons.Rounded.MoreVert,"Možnosti",menu)
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (lyrics) Lyrics(app,player,song,Modifier.height(size).fillMaxWidth().padding(horizontal=16.dp))
-                    else Box(Modifier.size(size).background(white.copy(alpha=.15f),RoundedCornerShape(31.dp))
-                        .padding(3.dp)) { Cover(song,Modifier.fillMaxSize(),true) }
-                    Spacer(Modifier.height(20.dp))
-                    Text(song.title,Modifier.padding(horizontal=12.dp).basicMarquee(iterations=Int.MAX_VALUE),
-                        fontSize=26.sp,lineHeight=32.sp,fontWeight=FontWeight.Bold,maxLines=1)
-                    Text(song.artist,Modifier.padding(top=4.dp).basicMarquee(),fontSize=17.sp,color=white.copy(alpha=.76f),
-                        maxLines=1)
-                    Spacer(Modifier.weight(1f))
-                    Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-                        Control(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            if (favorite) "Odstrani iz priljubljenih" else "Dodaj med priljubljene",
-                            { app.toggleFavorite(song) },tint=if (favorite) Color(0xffff8094) else white)
-                        Control(Icons.Rounded.PlaylistAdd,"Dodaj na seznam",add,31)
-                        Control(Icons.Rounded.Tune,"Izenačevalnik",{ player.tone.prepare(); dialog="eq" },
-                            tint=if (player.tone.enabled) Mint else white)
-                        Box(contentAlignment=Alignment.BottomCenter) {
-                            Control(Icons.Rounded.Alarm,"Časovnik",{ dialog="timer" },
-                                tint=if (player.secondsLeft>0) Mint else white)
-                            if (player.secondsLeft>0) Text(clock(player.secondsLeft*1000),fontSize=10.sp,
-                                lineHeight=11.sp,color=Mint)
+                    HorizontalPager(pager,Modifier.fillMaxWidth().height(height-56.dp),
+                        verticalAlignment=Alignment.Top) { page ->
+                        if (page == 1) key(song.key) {
+                            LyricsPage(app,player,song,pager.settledPage == 1,saved,ready,
+                                onSaved={ saved=it })
+                        } else {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .heightIn(min=height-56.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                                Spacer(Modifier.weight(1f))
+                                Box(Modifier.size(size).background(white.copy(alpha=.15f),RoundedCornerShape(31.dp))
+                                    .padding(3.dp)) { Cover(song,Modifier.fillMaxSize(),true) }
+                                Spacer(Modifier.height(20.dp))
+                                Text(song.title,Modifier.padding(horizontal=12.dp).basicMarquee(iterations=Int.MAX_VALUE),
+                                    fontSize=26.sp,lineHeight=32.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                                Text(song.artist,Modifier.padding(top=4.dp).basicMarquee(),fontSize=17.sp,color=white.copy(alpha=.76f),
+                                    maxLines=1)
+                                Spacer(Modifier.weight(1f))
+                                Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                                    Control(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        if (favorite) "Odstrani iz priljubljenih" else "Dodaj med priljubljene",
+                                        { app.toggleFavorite(song) },tint=if (favorite) Color(0xffff8094) else white)
+                                    Control(Icons.Rounded.PlaylistAdd,"Dodaj na seznam",add,31)
+                                    Control(Icons.Rounded.Tune,"Izenačevalnik",{ player.tone.prepare(); dialog="eq" },
+                                        tint=if (player.tone.enabled) Mint else white)
+                                    Box(contentAlignment=Alignment.BottomCenter) {
+                                        Control(Icons.Rounded.Alarm,"Časovnik",{ dialog="timer" },
+                                            tint=if (player.secondsLeft>0) Mint else white)
+                                        if (player.secondsLeft>0) Text(clock(player.secondsLeft*1000),fontSize=10.sp,
+                                            lineHeight=11.sp,color=Mint)
+                                    }
+                                    Control(Icons.Rounded.PlaylistPlay,"Čakalna vrsta",queue,31)
+                                }
+                                Progress(player,song)
+                                Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=10.dp),
+                                    horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                                    Control(Icons.Rounded.Shuffle,if (player.shuffle) "Izklopi mešanje" else "Naključno",
+                                        player::random,tint=if (player.shuffle) white else white.copy(alpha=.42f))
+                                    Control(Icons.Rounded.SkipPrevious,"Prejšnja",{ player.step(false) },40)
+                                    IconButton(player::toggle,Modifier.size(68.dp).background(white.copy(alpha=.22f),CircleShape)) {
+                                        Icon(if (player.active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            if (player.active) "Premor" else "Predvajaj",Modifier.size(42.dp),tint=white)
+                                    }
+                                    Control(Icons.Rounded.SkipNext,"Naslednja",{ player.step(true) },40)
+                                    val mode = player.repeatMode
+                                    Control(if (mode==1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                        "Ponavljanje · "+listOf("izklopljeno","ena","vse")[mode],{
+                                            app.message(listOf("Brez ponavljanja","Ponovi skladbo","Ponovi vrsto")[player.cycle()])
+                                        },tint=if (mode==0) white.copy(alpha=.42f) else white)
+                                }
+                            }
                         }
-                        Control(Icons.Rounded.PlaylistPlay,"Čakalna vrsta",queue,31)
-                    }
-                    Progress(player,song)
-                    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=10.dp),
-                        horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                        Control(Icons.Rounded.Shuffle,if (player.shuffle) "Izklopi mešanje" else "Naključno",
-                            player::random,tint=if (player.shuffle) white else white.copy(alpha=.42f))
-                        Control(Icons.Rounded.SkipPrevious,"Prejšnja",{ player.step(false) },40)
-                        IconButton(player::toggle,Modifier.size(68.dp).background(white.copy(alpha=.22f),CircleShape)) {
-                            Icon(if (player.active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                if (player.active) "Premor" else "Predvajaj",Modifier.size(42.dp),tint=white)
-                        }
-                        Control(Icons.Rounded.SkipNext,"Naslednja",{ player.step(true) },40)
-                        val mode = player.repeatMode
-                        Control(if (mode==1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                            "Ponavljanje · "+listOf("izklopljeno","ena","vse")[mode],{
-                                app.message(listOf("Brez ponavljanja","Ponovi skladbo","Ponovi vrsto")[player.cycle()])
-                            },tint=if (mode==0) white.copy(alpha=.42f) else white)
                     }
                 }
             }
@@ -191,7 +208,7 @@ private fun EqualizerDialog(tone: ToneControl, dismiss: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Progress(player: MusicService, song: Song) {
+internal fun Progress(player: MusicService, song: Song) {
     var preview by remember(song,player.index) { mutableStateOf<Float?>(null) }
     val total = player.duration
     val current = preview ?: player.position.toFloat()
@@ -214,26 +231,3 @@ private fun Progress(player: MusicService, song: Song) {
     }
 }
 
-@Composable
-private fun Lyrics(app: ValApp, player: MusicService, song: Song, modifier: Modifier) {
-    val lines by produceState<List<Lyric>>(emptyList(),song) {
-        value=emptyList()
-        if (song.lyrics.isNotEmpty()) value=withContext(Dispatchers.IO) {
-            runCatching { parseLyrics(app.readLocal(song.lyrics)) }.getOrDefault(emptyList())
-        }
-    }
-    val state = rememberLazyListState()
-    val time = player.position + if (song.albumLyrics) song.start else 0
-    val selected = if (lines.firstOrNull()?.ms==null) -1 else
-        lines.binarySearch { it.ms!!.compareTo(time) }.let { if (it>=0) it else -it-2 }
-    LaunchedEffect(selected,song) { state.animateScrollToItem((selected-1).coerceAtLeast(0)) }
-    if (lines.isEmpty()) Box(modifier,contentAlignment=Alignment.Center) {
-        Text("Besedilo ni dosegljivo. V nastavitvah izberi mapo z datoteko LRC ali TXT.",textAlign=TextAlign.Center)
-    } else LazyColumn(modifier,state=state) {
-        itemsIndexed(lines) { i,l ->
-            Text(l.words,Modifier.padding(vertical=7.dp),style=MaterialTheme.typography.titleLarge,
-                color=if (selected==i) Mint else Color.White.copy(alpha=.8f),
-                fontWeight=if (selected==i) FontWeight.Bold else FontWeight.Normal)
-        }
-    }
-}
