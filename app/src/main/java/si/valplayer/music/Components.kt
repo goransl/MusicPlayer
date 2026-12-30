@@ -28,13 +28,15 @@ private val pictures = object : LruCache<String,Bitmap>(24*1024*1024) {
     override fun sizeOf(key: String, value: Bitmap) = value.byteCount
 }
 private val artworkIO = Dispatchers.IO.limitedParallelism(2)
-private fun Context.cover(song: Song, px: Int): Bitmap? {
+internal fun Context.cover(song: Song, px: Int): Bitmap? {
     val key = song.uri + "|" + song.art + "|" + px
     pictures[key]?.let { return it }
     fun scaled(decode: (BitmapFactory.Options) -> Bitmap?): Bitmap? {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         decode(options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
         options.inJustDecodeBounds = false
+        options.inSampleSize = 1
         while (maxOf(options.outHeight,options.outWidth)/options.inSampleSize > px*2) options.inSampleSize *= 2
         return decode(options)
     }

@@ -34,9 +34,7 @@ fun Context.readLocal(uri: String): String {
 data class Library(val songs: List<Song> = emptyList(), val warnings: List<String> = emptyList())
 
 private val formats = setOf("mp3","flac","m4a","aac","wav","ogg","opus","oga","mp4","amr","mka","webm")
-private val covers = listOf("cover","folder","front","album","albumart").flatMap { base ->
-    listOf("jpg","jpeg","png","webp").map { "$base.$it" }
-}
+private val imageTypes = setOf("jpg","jpeg","png","webp")
 
 private fun pathKey(path: String): String {
     val full = canonical(path)
@@ -78,9 +76,14 @@ class Scanner(private val ctx: Context) {
                 replacements.putAll(groups)
             }.onFailure { warnings.add("$key · "+(it.message ?: "CUE ni berljiv.")) }
         }
+        val images = companions.keys.filter { it.substringAfterLast('.') in imageTypes }
+            .groupBy { it.substringBeforeLast('/') }
+        val artwork = mutableMapOf<Pair<String,String>,String>()
         val songs = audio.values.flatMap { replacements[it.key] ?: listOf(it) }.map { song ->
             val dir = song.key.substringBeforeLast('/')
-            val cover = covers.firstNotNullOfOrNull { companions["$dir/$it"] }.orEmpty()
+            val cover = artwork.getOrPut(dir to song.album) {
+                coverPath(dir, song.album, images)?.let { companions[it] }.orEmpty()
+            }
             fun lyric(base: String) = listOf("lrc","txt").firstNotNullOfOrNull { companions[canonical("$dir/$base.$it")] }
             val local = if (song.cue) lyric(song.number.toString().padStart(2,'0')+" - "+song.title) ?: lyric(song.title) else null
             song.copy(art = cover, lyrics = local ?: lyric(song.file.substringBeforeLast('.')).orEmpty(),
@@ -113,9 +116,9 @@ class Scanner(private val ctx: Context) {
 
     private fun sidecars() {
         val uri = MediaStore.Files.getContentUri("external")
-        val endings = listOf("cue","lrc","txt") + covers
+        val endings = listOf("cue","lrc","txt") + imageTypes
         val where = endings.joinToString(" OR ") { "_display_name LIKE ?" }
-        val args = endings.map { if (it.contains('.')) it else "%.$it" }.toTypedArray()
+        val args = endings.map { "%.$it" }.toTypedArray()
         resolver.query(uri, arrayOf("_id","_data"),where,args,null)?.use { c ->
             while (c.moveToNext()) {
                 val path = c.getString(1) ?: continue
@@ -151,7 +154,7 @@ class Scanner(private val ctx: Context) {
                         val uri = Docs.buildDocumentUriUsingTree(tree,child)
                         val ext = file.substringAfterLast('.').lowercase()
                         when {
-                            ext in listOf("cue","lrc","txt") || file.lowercase() in covers -> companions[key] = uri.toString()
+                            ext in listOf("cue","lrc","txt") || ext in imageTypes -> companions[key] = uri.toString()
                             mime.startsWith("audio/") || (ext in formats && !mime.startsWith("video/")) -> {
                                 val prior = audio[key]
                                 val song = runCatching { metadata(uri, key, file, folder, prior) }.getOrElse {
